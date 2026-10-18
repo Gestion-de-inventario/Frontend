@@ -42,7 +42,7 @@
           <h3 class="fw-bold text-dark mb-1">Resumen financiero y rotación</h3>
           <p class="text-muted mb-1">Estado general del comedor en el mes actual.</p>
           <p class="small text-muted mb-0">
-            Revisa ingresos, egresos, balance neto y productos con mayor consumo.
+            Revisa ingresos, egresos, balance neto, control de stock y consumo de beneficiarios.
           </p>
         </div>
 
@@ -50,23 +50,6 @@
           <span class="badge text-bg-light border"> Periodo: {{ periodoActual() }} </span>
         </div>
       </header>
-
-      <nav aria-label="Accesos rápidos del dashboard">
-        <div class="row g-3">
-          <div class="col-12 col-md-4">
-            <a routerLink="/inventory" class="quick-access-card"> Ver inventario </a>
-          </div>
-
-          <div class="col-12 col-md-4">
-            <a routerLink="/menu-report" class="quick-access-card"> Registrar menú </a>
-          </div>
-
-          <div class="col-12 col-md-4">
-            <a routerLink="/purchase-order" class="quick-access-card"> Registrar compra </a>
-          </div>
-        </div>
-      </nav>
-
       @if (dashboardState.loading()) {
         <section class="text-center py-5 my-5" role="status" aria-live="polite">
           <div
@@ -93,8 +76,10 @@
           </button>
         </section>
       } @else {
+        <!-- CA 2: Tarjetas KPI del mes -->
         <app-dashboard-cards-fragment />
 
+        <!-- CA 1 y CA 3: Rotación del mes y Resumen financiero diario -->
         <div class="row mt-2 g-4">
           <div class="col-12 col-xl-6">
             <app-dashboard-chart-fragment />
@@ -102,6 +87,315 @@
 
           <div class="col-12 col-xl-6">
             <app-dashboard-financial-fragment />
+          </div>
+        </div>
+
+        <!-- CA 4 y CA 5: Top 5 Productos con Menos Stock (>0) y Más Stock -->
+        <div class="row g-4">
+          <!-- CA 4: Menos Stock -->
+          <div class="col-12 col-xl-6">
+            <div class="card content-card shadow-sm h-100">
+              <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+                <div>
+                  <h5 class="fw-bold text-dark mb-0">Productos próximos a agotarse</h5>
+                  <small class="text-muted">Top 5 con menor stock disponible (mayor a 0)</small>
+                </div>
+                <span class="stock-badge stock-badge--low">Alerta Stock</span>
+              </div>
+
+              <div class="card-body p-4">
+                <div class="d-flex flex-column gap-3">
+                  @for (prod of lowStockProducts(); track prod.id) {
+                    <div class="stock-item-row">
+                      <div>
+                        <div class="fw-semibold text-dark">{{ prod.name }}</div>
+                        <small class="text-muted">
+                          Punto de reorden: {{ prod.reorderPoint }} {{ prod.unit }}
+                        </small>
+                      </div>
+                      <span class="stock-value stock-value--low">
+                        {{ prod.stock }} {{ prod.unit }}
+                      </span>
+                    </div>
+                  } @empty {
+                    <p class="text-muted text-center my-4">
+                      No hay productos con stock crítico en este momento.
+                    </p>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CA 5: Más Stock -->
+          <div class="col-12 col-xl-6">
+            <div class="card content-card shadow-sm h-100">
+              <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+                <div>
+                  <h5 class="fw-bold text-dark mb-0">Productos con mayor stock</h5>
+                  <small class="text-muted">Top 5 con mayor abastecimiento en almacén</small>
+                </div>
+                <span class="stock-badge stock-badge--high">Abastecido</span>
+              </div>
+
+              <div class="card-body p-4">
+                <div class="d-flex flex-column gap-3">
+                  @for (prod of highStockProducts(); track prod.id) {
+                    <div class="stock-item-row">
+                      <div>
+                        <div class="fw-semibold text-dark">{{ prod.name }}</div>
+                        <small class="text-muted">Unidad de medida: {{ prod.unit }}</small>
+                      </div>
+                      <span class="stock-value stock-value--high">
+                        {{ prod.stock }} {{ prod.unit }}
+                      </span>
+                    </div>
+                  } @empty {
+                    <p class="text-muted text-center my-4">No hay productos activos registrados.</p>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CA 6: Gráfico G2Plot de Ingresos, Egresos y Balance Anual -->
+        <div class="row g-4">
+          <div class="col-12">
+            <div class="card content-card shadow-sm">
+              <div
+                class="card-header py-3 px-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3"
+              >
+                <div>
+                  <h5 class="fw-bold text-dark mb-0">
+                    Evolución Anual: Ingresos, Egresos y Balance Neto
+                  </h5>
+                  <small class="text-muted">
+                    Comparativa mensual acumulada de Enero a Diciembre
+                  </small>
+                </div>
+
+                <!-- Year Picker Perpetuo con Flechas + Grilla Desplegable -->
+                <div class="year-picker-wrapper">
+                  <div class="week-nav-control">
+                    <button
+                      type="button"
+                      class="week-nav-btn"
+                      (click)="stepChartYear(-1)"
+                      title="Año anterior"
+                      aria-label="Año anterior"
+                    >
+                      &#8592;
+                    </button>
+
+                    <button
+                      type="button"
+                      class="week-nav-center"
+                      (click)="toggleYearPicker()"
+                      title="Elegir año"
+                    >
+                      <span>Año {{ selectedChartYear() }}</span>
+                      <span aria-hidden="true">📅</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="week-nav-btn"
+                      (click)="stepChartYear(1)"
+                      title="Año siguiente"
+                      aria-label="Año siguiente"
+                    >
+                      &#8594;
+                    </button>
+                  </div>
+
+                  @if (yearPickerOpen()) {
+                    <div class="year-picker-popover shadow">
+                      <div class="year-picker-popover__header">
+                        <button
+                          type="button"
+                          class="year-grid-nav"
+                          (click)="shiftYearGrid(-9)"
+                          title="9 años atrás"
+                        >
+                          &#171;
+                        </button>
+                        <span class="fw-bold small text-dark">
+                          {{ yearGridList()[0] }} - {{ yearGridList()[8] }}
+                        </span>
+                        <button
+                          type="button"
+                          class="year-grid-nav"
+                          (click)="shiftYearGrid(9)"
+                          title="9 años adelante"
+                        >
+                          &#187;
+                        </button>
+                      </div>
+
+                      <div class="year-picker-popover__grid">
+                        @for (yr of yearGridList(); track yr) {
+                          <button
+                            type="button"
+                            class="year-cell-btn"
+                            [class.year-cell-btn--selected]="yr === selectedChartYear()"
+                            [class.year-cell-btn--current]="yr === currentSystemYear"
+                            (click)="selectYearFromGrid(yr)"
+                          >
+                            {{ yr }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <div class="card-body p-4">
+                <div #yearlyChartContainer class="g2plot-chart-box"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CA 8 (Menús por Semana) y CA 7 (Top 5 Beneficiarios) -->
+        <div class="row g-4">
+          <!-- CA 8: Gráfico de barras de menús vendidos (Lunes a Viernes) -->
+          <div class="col-12 col-xl-6">
+            <div class="card content-card shadow-sm h-100">
+              <div
+                class="card-header py-3 px-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3"
+              >
+                <div>
+                  <h5 class="fw-bold text-dark mb-0">Menús vendidos por semana</h5>
+                  <small class="text-muted"
+                    >Cantidad de raciones entregadas (Lunes a Viernes)</small
+                  >
+                </div>
+
+                <!-- Controlador de semana con flechas y datepicker central -->
+                <div class="week-nav-control">
+                  <button
+                    type="button"
+                    class="week-nav-btn"
+                    (click)="changeWeek(-7)"
+                    title="Semana anterior"
+                    aria-label="Semana anterior"
+                  >
+                    &#8592;
+                  </button>
+
+                  <button
+                    type="button"
+                    class="week-nav-center"
+                    (click)="openWeekCalendar()"
+                    title="Seleccionar fecha en calendario"
+                  >
+                    <span>{{ weekRangeLabel() }}</span>
+                    <span aria-hidden="true">📅</span>
+                    <input
+                      #weekPickerInput
+                      type="date"
+                      class="visually-hidden-Input"
+                      min="2026-01-01"
+                      max="2100-12-31"
+                      [value]="weeklyRefDate()"
+                      (change)="onWeekDatePicked($event)"
+                      tabindex="-1"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    class="week-nav-btn"
+                    (click)="changeWeek(7)"
+                    title="Semana siguiente"
+                    aria-label="Semana siguiente"
+                  >
+                    &#8594;
+                  </button>
+                </div>
+              </div>
+
+              <div class="card-body p-4 d-flex flex-column justify-content-end">
+                <div class="weekly-bars-grid" [class.opacity-50]="loadingWeekly()">
+                  @for (day of weeklySales(); track day.date) {
+                    <div class="weekly-bar-col">
+                      <span class="weekly-bar-number">{{ day.menusSold }}</span>
+                      <div class="weekly-bar-track">
+                        <div
+                          class="weekly-bar-fill"
+                          [style.height.%]="getBarHeight(day.menusSold)"
+                          [class.weekly-bar-fill--zero]="day.menusSold === 0"
+                        ></div>
+                      </div>
+                      <span class="weekly-bar-day">{{ day.dayName }}</span>
+                      <span class="weekly-bar-date">
+                        {{ day.date | slice: 8 : 10 }}/{{ day.date | slice: 5 : 7 }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CA 7: Top 5 Beneficiarios que más han consumido -->
+          <div class="col-12 col-xl-6">
+            <div class="card content-card shadow-sm h-100">
+              <div
+                class="card-header py-3 px-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3"
+              >
+                <div>
+                  <h5 class="fw-bold text-dark mb-0">Beneficiarios con mayor consumo</h5>
+                  <small class="text-muted">Top 5 por cantidad de menús en el rango elegido</small>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <input
+                    type="date"
+                    class="form-control form-control-sm date-input-sm"
+                    [ngModel]="consumerStartDate()"
+                    min="2026-01-01"
+                    [max]="consumerEndDate()"
+                    (ngModelChange)="consumerStartDate.set($event); loadTopConsumers()"
+                    aria-label="Fecha de inicio"
+                  />
+                  <span class="small text-muted">a</span>
+                  <input
+                    type="date"
+                    class="form-control form-control-sm date-input-sm"
+                    [ngModel]="consumerEndDate()"
+                    [min]="consumerStartDate()"
+                    max="2100-12-31"
+                    (ngModelChange)="consumerEndDate.set($event); loadTopConsumers()"
+                    aria-label="Fecha de fin"
+                  />
+                </div>
+              </div>
+
+              <div class="card-body p-4">
+                <div class="d-flex flex-column gap-3" [class.opacity-50]="loadingConsumers()">
+                  @for (ben of topConsumers(); track ben.beneficiaryId; let idx = $index) {
+                    <div class="consumer-row">
+                      <div class="consumer-rank-circle">{{ idx + 1 }}</div>
+                      <div class="flex-grow-1">
+                        <div class="fw-semibold text-dark">{{ ben.name }} {{ ben.lastname }}</div>
+                        <small class="text-muted">DNI: {{ ben.dni }}</small>
+                      </div>
+                      <div class="text-end">
+                        <span class="consumer-menus-count">{{ ben.totalMenus }}</span>
+                        <small class="d-block text-muted">menús</small>
+                      </div>
+                    </div>
+                  } @empty {
+                    <p class="text-muted text-center my-4">
+                      No se registraron consumos de menús en este rango de fechas.
+                    </p>
+                  }
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       }

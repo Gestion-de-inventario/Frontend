@@ -121,6 +121,11 @@ export const API_ENDPOINTS = {
 
   DASHBOARD: {
     GET_SUMMARY: '/dashboard',
+    GET_TOP_HIGH_STOCK: '/dashboard/top-high-stock',
+    GET_TOP_LOW_STOCK: '/dashboard/top-low-stock',
+    GET_TOP_CONSUMERS: '/dashboard/top-consumers',
+    GET_YEARLY_FINANCIAL: '/dashboard/yearly-financial',
+    GET_WEEKLY_SOLD_MENUS: '/dashboard/weekly-sales',
   },
 
   EMPRESA_CONFIG: {
